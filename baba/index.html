@@ -13,6 +13,11 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
+<!-- start talking to Google's servers while this page is still drawing -->
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <style>
   html, body { margin: 0; height: 100%; background: #2459E0; overflow: hidden; }
   /* the app inside fills the screen, clear of the notch and the home bar */
@@ -31,7 +36,18 @@
 <iframe id="app" src="https://script.google.com/macros/s/AKfycbz509QyujzKNfaqbAHg_FrSCbuoheMOGm2Q5ZPKEUDWdpBAZ6QjRims1um2uB5eUrT24Q/exec?kim=baba" title="Ömer'e Görevler (Baban)" allow="microphone; clipboard-write"></iframe>
 <script>
   setTimeout(function () { var s = document.getElementById("slow"); if (s) s.hidden = false; }, 8000);
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
+  // iPhone: typing opens the keyboard and slides this page up; when the keyboard closes the page can stay
+  // slid, and taps then land below where the finger is. Put it back whenever no keyboard is showing.
+  (function () {
+    var vv = window.visualViewport;
+    function keyboardOpen() { return vv && vv.height < window.innerHeight - 120; }
+    function pin() { if (!keyboardOpen() && (window.scrollY || window.scrollX)) window.scrollTo(0, 0); }
+    window.addEventListener("scroll", pin, { passive: true });
+    if (vv) { vv.addEventListener("resize", function () { setTimeout(pin, 60); setTimeout(pin, 400); }); }
+    window.addEventListener("focus", pin);
+  })();
+  // an earlier version installed a do-nothing service worker; it only slowed the start, so it removes itself
+  if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); }).catch(function () {});
 </script>
 </body>
 </html>

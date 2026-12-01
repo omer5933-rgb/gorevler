@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://script.google.com">
 <link rel="preconnect" href="https://script.googleusercontent.com">
-<script>if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); }).catch(function () {});</script>
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { var w = r.active || r.waiting || r.installing; if (w && /\/sw\.js$/.test(w.scriptURL)) r.unregister(); }); }).catch(function () {});</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <meta name="description" content="Ailenin Ömer'e verdiği tarihli işler ve önem sırası.">
@@ -422,6 +422,12 @@ body { background: radial-gradient(120% 60% at 50% 0%, #3E78F5 0%, #2459E0 55%, 
 #fix-yes { background: #2459E0; color: #fff; box-shadow: 0 5px 0 #16389E; }
 #fix-no { background: #EEF2FC; color: #13204A; box-shadow: 0 5px 0 #C9D3EE; }
 [hidden] { display: none !important; }
+/* "Bildirimleri aç" card: right under the greeting on a phone, above the list on a computer */
+.push-card { background: #fff; border-radius: 20px; padding: 16px; box-shadow: 0 6px 0 #C9D3EE; display: grid; gap: 12px; }
+.push-t { margin: 0; font: 800 1.2rem var(--font-display); color: #13204A; }
+.push-help { margin: 0; background: #FFF4C7; color: #3A2E00; border: 3px solid #FFD84D; border-radius: 14px; padding: 10px 12px; font-weight: 700; line-height: 1.35; }
+@media (max-width: 899px) { .wrap > .hero { order: -2; } .wrap > .push-card { order: -1; } }
+@media (min-width: 900px) { [data-mode="aile"] .push-card { grid-column: 2; } }
 /* Ömer's screen has no form: hidden from the first frame, so nothing jumps */
 [data-mode="omer"] #add, [data-mode="omer"] #list-head { display: none; }
 /* the week bar is Ömer's only; it holds its place from the start, and his count line keeps its height while loading */
@@ -435,6 +441,11 @@ const SHEET_URL = ""; // asked from the server (meta), not written into a public
 const INITIAL = null; // the phone shows its own last list (localStorage) at once
 window.API_URL = "https://script.google.com/macros/s/AKfycbz509QyujzKNfaqbAHg_FrSCbuoheMOGm2Q5ZPKEUDWdpBAZ6QjRims1um2uB5eUrT24Q/exec";
 window.KIM = "anne";
+window.FB = {"apiKey":"AIzaSyCeH5oV4hvAQrXO_IDfhO2wVYRbPjG4oUs","authDomain":"omere-gorevler.firebaseapp.com","projectId":"omere-gorevler","storageBucket":"omere-gorevler.firebasestorage.app","messagingSenderId":"444345207053","appId":"1:444345207053:web:6e2e8a16e262e09e7f0844"};
+window.VAPID = "BOGPciMXt7sYkdcd_AkyIWg1vXaRsr_BgruvP1PVfFyPaA7b3WBnpIoLJKAmPo7TsOK6ATZYcT3e8ugxWyYAfWk";
+window.FBV = "https://www.gstatic.com/firebasejs/10.12.2/";
+window.SW_URL = "../firebase-messaging-sw.js";
+window.SW_SCOPE = "../";
 </script>
 </head>
 <body>
@@ -479,6 +490,13 @@ window.KIM = "anne";
     <p class="err" id="a-err" hidden></p>
     <button type="submit" class="btn primary" id="a-save">Ömer'e gönder</button>
   </form>
+
+  <!-- home-screen app: one tap so the parent hears when Ömer finishes their job -->
+  <section class="push-card" id="push-card" hidden>
+    <p class="push-t">🔔 Ömer işinizi yapınca haber alın</p>
+    <button type="button" class="btn primary" id="push-on">Bildirimleri aç</button>
+    <p class="push-help" id="push-help" hidden></p>
+  </section>
 
   <h2 class="list-head" id="list-head">Ömer'in işleri</h2>
   <!-- family: each parent sees the jobs they gave; "Bütün işler" shows both, the shared view -->
@@ -551,7 +569,7 @@ window.KIM = "anne";
     ? fetch(window.API_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" }, // a "simple" request: no CORS pre-check
-        body: JSON.stringify({ fn, args }),
+        body: JSON.stringify({ fn, args, by: actorKey() }), // who is tapping, so they are not notified about it
       }).then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
         .then((b) => { if (!b || !b.ok) throw new Error((b && b.error) || "Sunucu cevap vermedi"); return b.data; })
     : new Promise((resolve, reject) => {
@@ -854,6 +872,7 @@ window.KIM = "anne";
     if (!b.dataset.who) $("a-other").focus();
     if (b.dataset.who) store.set("og-who", b.dataset.who); // this phone belongs to them: their list shows at once
     render();
+    if (typeof pushUI === "function") pushUI();
   });
   $("a-view").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-view]");
@@ -1222,6 +1241,72 @@ window.KIM = "anne";
     e.preventDefault();
     const l = $("list"); l.scrollIntoView({ block: "start" }); l.focus({ preventScroll: true });
   });
+
+  // ---- notifications to Annem / Babam (home-screen app on Pages only; Ömer has Bark) ----
+  function actorKey() {
+    if (window.KIM) return window.KIM;
+    if (state.mode === "omer") return "omer";
+    const w = readWho();
+    return w === "Annem" ? "anne" : w === "Babam" ? "baba" : "";
+  }
+  function canPush() {
+    return !!(window.API_URL && window.FB && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window);
+  }
+  let fbMsg = null;
+  function loadScript(src) {
+    return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+  }
+  async function fbMessaging() {
+    if (fbMsg) return fbMsg;
+    await loadScript(window.FBV + "firebase-app-compat.js");
+    await loadScript(window.FBV + "firebase-messaging-compat.js");
+    firebase.initializeApp(window.FB);
+    fbMsg = firebase.messaging();
+    // the app is open: show the news as a toast instead of a system notification
+    fbMsg.onMessage((m) => { const n = (m && m.notification) || {}; toast([n.title, n.body].filter(Boolean).join(" · "), null, "poz-kutlama"); });
+    return fbMsg;
+  }
+  async function pushToken() {
+    const reg = await navigator.serviceWorker.register(window.SW_URL, { scope: window.SW_SCOPE });
+    const m = await fbMessaging();
+    return m.getToken({ vapidKey: window.VAPID, serviceWorkerRegistration: reg });
+  }
+  function pushUI() {
+    const card = $("push-card"), help = $("push-help");
+    if (!canPush() || state.mode === "omer") { card.hidden = true; return; }
+    const who = actorKey();
+    card.hidden = Notification.permission === "granted" && !!who && store.get("og-push") === who;
+    help.hidden = true;
+    if (Notification.permission === "denied") {
+      help.textContent = "Bildirim izni kapalı. Telefonun Ayarlar > Uygulamalar bölümünden bu uygulamanın bildirimlerini açın.";
+      help.hidden = false;
+    }
+  }
+  $("push-on").addEventListener("click", async () => {
+    const who = actorKey(), help = $("push-help");
+    if (!who) { help.textContent = "Önce aşağıda \"Kim veriyor?\" kısmından kendi resminize basın."; help.hidden = false; return; }
+    const b = $("push-on"); b.disabled = true;
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") { pushUI(); return; }
+      const tok = await pushToken();
+      await call("registerPush", who, tok);
+      store.set("og-push", who); store.set("og-push-tok", tok);
+      pushUI();
+      toast("Bildirimler açık ✅", null, "poz-kutlama");
+      call("pushTest", who).catch(() => {}); // a first notification, so they see what it looks like
+    } catch (e) {
+      help.textContent = "Bildirim açılamadı. İnternet bağlantısını kontrol edip tekrar deneyin.";
+      help.hidden = false;
+    } finally { b.disabled = false; }
+  });
+  // Firebase renews a phone's address now and then: send the new one quietly
+  if (canPush() && Notification.permission === "granted" && store.get("og-push")) {
+    pushToken().then((tok) => {
+      if (tok && tok !== store.get("og-push-tok")) return call("registerPush", store.get("og-push"), tok).then(() => store.set("og-push-tok", tok));
+    }).catch(() => {});
+  }
+  pushUI();
 
   let lastDay = todayStr();
   setInterval(() => { if (todayStr() !== lastDay) { lastDay = todayStr(); buildStrip(); setDue(addDays(1)); render(); } }, 60000);

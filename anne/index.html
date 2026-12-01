@@ -1209,7 +1209,15 @@ window.SW_SCOPE = "../";
     store.set("og-who", who); setWho(who); render();
   };
   if (!omer && window.KIM) pickKim(window.KIM);
-  if (omer && window.API_URL && !SHEET_URL) call("meta").then((m) => { if (m && m.sheetUrl) $("l-sheet").href = m.sheetUrl; }).catch(() => {});
+  // the sheet's address comes from the server (it is not written into the public page) and is kept on
+  // this phone; until it is known the link is hidden, so a tap never reopens this page instead
+  if (omer && window.API_URL && !SHEET_URL) {
+    const known = store.get("og-sheet");
+    if (known) $("l-sheet").href = known; else $("l-sheet").hidden = true;
+    call("meta").then((m) => {
+      if (m && m.sheetUrl) { $("l-sheet").href = m.sheetUrl; $("l-sheet").hidden = false; store.set("og-sheet", m.sheetUrl); }
+    }).catch(() => {});
+  }
   try {
     if (!window.KIM && !omer && window.google && google.script && google.script.url) {
       google.script.url.getLocation((loc) => {

@@ -55,6 +55,11 @@ body {
 }
 /* phones: a tap is a tap at once (no waiting to see if it is a double-tap zoom), also right after a scroll */
 a, button, input, label, select, textarea, [role="button"] { touch-action: manipulation; }
+/* A slow phone paints the page once before the script has built the form (days, faces, icons), then the
+   form doubles in height under the finger. So the content waits for the script ("og-ready", set when
+   everything is built); the blue background shows at once. If the script ever fails, it shows anyway. */
+html:not(.og-ready) body > :not(script) { visibility: hidden; animation: og-show 0s 2.5s forwards; }
+@keyframes og-show { to { visibility: visible; } }
 .col-l { display: contents; }
 .wrap {
   max-width: 520px; margin: 0 auto;
@@ -125,7 +130,7 @@ h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(2rem, 
 [data-mode="aile"] .title { font-size: 1.1rem; }
 [data-mode="aile"] .when { font-size: 1rem; }
 [data-mode="aile"] .strip .mo { font-size: 1rem; color: var(--muted); }
-[data-mode="aile"] .strip .more { grid-column: 1 / -1; width: auto; font-size: 1.1rem; }
+[data-mode="aile"] .strip .more { grid-column: 1 / -1; width: auto; font-size: 1.1rem; font-weight: 800; }
 [data-mode="aile"] .strip button[aria-checked="true"] span { color: var(--accent); }
 [data-mode="aile"] .strip .mo { color: #47524B; }
 [data-mode="aile"] .toast { font-size: 1.1rem; padding: 14px 14px 14px 20px; }
@@ -237,7 +242,7 @@ h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(2rem, 
 
 .empty { text-align: center; padding: 32px 20px; color: var(--muted); border: 2px dashed var(--line); border-radius: 16px; }
 .empty strong { display: block; color: var(--ink); font-family: var(--font-display); font-size: 1.2rem; margin-bottom: 4px; }
-.fold { font: 600 1rem var(--font-body); color: var(--ink); background: var(--chip); border: 0; border-radius: 999px; padding: 10px 18px; cursor: pointer; text-align: left; align-self: flex-start; }
+.fold { font: 600 1rem var(--font-body); color: var(--ink); background: var(--chip); border: 0; border-radius: 999px; padding: 10px 20px; min-height: 48px; cursor: pointer; text-align: left; align-self: flex-start; }
 .links { display: flex; flex-wrap: wrap; gap: 8px 18px; justify-content: center; margin-top: 8px; }
 .links a { color: var(--muted); font-size: .95rem; text-underline-offset: 4px; display: inline-flex; align-items: center; min-height: 48px; }
 
@@ -400,25 +405,38 @@ body { background: radial-gradient(120% 60% at 50% 0%, #3E78F5 0%, #2459E0 55%, 
 .when b.late { background: transparent; color: var(--late); padding: 0; }
 .when b.today { background: var(--accent-soft); color: var(--accent); }
 .fold { background: #fff; color: var(--accent); box-shadow: 0 5px 0 #16389E; font-family: var(--font-display); font-weight: 800; }
+.fold:active { transform: translateY(3px); box-shadow: 0 2px 0 #16389E; }
+@media (hover: hover) {
+  .fold:hover { background: #fff; color: var(--accent); transform: translateY(-2px); box-shadow: 0 7px 0 #16389E; }
+  [data-mode="omer"] .links a:hover { color: #fff; transform: translateY(-2px); text-decoration-thickness: 3px; }
+}
 .links a { color: #fff; font-family: var(--font-display); font-weight: 800; }
-/* Ömer looking at the family screen inside his app: a bar that stays on top while scrolling.
-   It starts under the phone's clock/notch strip (safe area), so the button is never under it. */
+/* Ömer looking at the family screen inside his app: a light header in the app's own style that stays
+   on top while scrolling. It starts under the phone's clock/notch strip (safe area). The back button is
+   the same white 3D button as the rest of the app, with his own face, so it reads as "my tasks". */
 .links.peek {
   position: sticky; top: 0; z-index: 15; margin: 0; gap: 12px;
-  justify-content: flex-start; align-items: center; flex-wrap: nowrap;
-  padding: calc(10px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px));
-  background: #2F66EA; box-shadow: 0 4px 0 rgba(22, 56, 158, .45);
+  justify-content: space-between; align-items: center; flex-wrap: nowrap;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px));
+  background: #346CF0;
+  transition: box-shadow .2s;
 }
+.links.peek.scrolled { box-shadow: 0 1px 0 rgba(255, 255, 255, .18), 0 6px 18px rgba(16, 40, 120, .28); }
 .links.peek a.back {
-  display: inline-flex; align-items: center; min-height: 52px; flex: none;
-  background: #fff; color: var(--accent); border-radius: 999px; padding: 0 22px;
-  box-shadow: 0 5px 0 #16389E; text-decoration: none; font-size: 1.1rem;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 50px; flex: none;
+  background: #fff; color: var(--accent); border-radius: 999px; padding: 4px 18px 4px 6px;
+  box-shadow: 0 5px 0 #16389E; text-decoration: none; font: 800 1.1rem var(--font-display);
 }
+.links.peek a.back .chev { font-size: 1.5rem; line-height: 1; margin: -2px 0 0 6px; }
+.links.peek a.back img { width: 38px; height: 38px; border-radius: 50%; background: var(--accent); flex: none; }
 .links.peek a.back:active { transform: translateY(3px); box-shadow: 0 2px 0 #16389E; }
-.links.peek .peek-label { color: #fff; font: 800 1rem/1.2 var(--font-display); min-width: 0; }
-/* the bar already holds the safe area, so the page below it starts closer */
-body.peek .wrap { padding-top: 18px; }
-@media (min-width: 900px) { .links.peek { padding-left: max(32px, calc((100% - 1016px) / 2)); padding-right: 32px; } }
+@media (hover: hover) { .links.peek a.back:hover { transform: translateY(-2px); box-shadow: 0 7px 0 #16389E; } }
+.links.peek .peek-label {
+  color: #fff; font: 800 1rem/1.15 var(--font-display); text-align: right; opacity: .92;
+}
+/* the header already holds the safe area, so the page below it starts closer */
+body.peek .wrap { padding-top: 14px; }
+@media (min-width: 900px) { .links.peek { padding-left: max(32px, calc((100% - 1016px) / 2)); padding-right: max(32px, calc((100% - 1016px) / 2)); } }
 /* empty list: relaxed Ömer */
 .empty { background: #fff; border: 0; border-radius: 24px; box-shadow: 0 8px 0 #16389E; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .empty img { height: 150px; width: auto; }
@@ -432,6 +450,14 @@ body.peek .wrap { padding-top: 18px; }
 .toast img { height: 64px; width: auto; margin: -24px 0 -6px; }
 .toast button { color: var(--accent); }
 .sheet { border-radius: 24px 24px 0 0; }
+/* narrow screens and phones with large text: a smaller mascot, so the speech bubble keeps its room */
+@media (max-width: 374px) {
+  .mascot { width: 112px; height: 132px; }
+  .mascot img { height: 132px; }
+  .bubble { padding: 10px 12px; margin-bottom: 30px; }
+  .bubble h1 { font-size: 1.15rem; }
+  [data-mode="aile"] .summary .count { font-size: 1.4rem; }
+}
 @media (min-width: 900px) {
   .mascot { width: 188px; height: 190px; }
   .mascot img { height: 190px; }
@@ -544,6 +570,26 @@ window.SW_SCOPE = "../";
     <button type="button" class="btn primary" id="push-on">Bildirimleri aç</button>
     <p class="push-help" id="push-help" hidden></p>
   </section>
+  <script>
+  // Decide about the card before the first paint (same rule as pushUI below): shown later, it pushed
+  // the whole form 260 px down while a slow phone was still opening the page, under the parent's finger.
+  (function () {
+    try {
+      var c = document.getElementById("push-card"), h = document.getElementById("push-help");
+      if (!(window.API_URL && window.FB && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window)) return;
+      if (MODE === "omer" || window.BACK_URL) return;
+      var w = localStorage.getItem("og-who");
+      var who = window.KIM || (w === "Annem" ? "anne" : w === "Babam" ? "baba" : "");
+      if (Notification.permission === "granted" && who && localStorage.getItem("og-push") === who) return;
+      c.hidden = false;
+      if (Notification.permission === "denied") {
+        h.textContent = "Bildirim izni kapalı. Telefonun Ayarlar > Uygulamalar bölümünden bu uygulamanın bildirimlerini açın.";
+        h.hidden = false;
+        document.getElementById("push-on").hidden = true; // a button that cannot work only confuses
+      }
+    } catch (e) {}
+  })();
+  </script>
 
   <h2 class="list-head" id="list-head">Ömer'in işleri</h2>
   <!-- family: each parent sees the jobs they gave; "Bütün işler" shows both, the shared view -->
@@ -744,6 +790,8 @@ window.SW_SCOPE = "../";
     return state.mode === "aile" && !!readWho() && store.get("og-view") !== "all";
   }
   function render() {
+    // Ömer's links sit under the list: shown once the list is there, so they never jump down
+    if (state.mode === "omer") $("links").hidden = !state.loaded;
     if (!state.loaded) return;
     const who = readWho();
     const mine = showingMine();
@@ -1229,7 +1277,7 @@ window.SW_SCOPE = "../";
   // Ömer's home-screen app shows the family screen inside itself (omer/?ekran=aile, window.BACK_URL set):
   // a link out of the app's folder would open Safari on the iPhone, so the way back is a link too
   const peek = !omer && !!window.BACK_URL;
-  $("links").hidden = !omer && !peek;
+  $("links").hidden = !peek && !(omer && state.loaded); // Ömer: shown with the list (render)
   $("list-head").hidden = omer;
   // icons and faces on the family form buttons
   [["0", "ik-not-yeni"], ["1", "ik-yildiz-onemli"], ["2", "ik-saat-acil"]].forEach(([p, k]) => {
@@ -1297,15 +1345,26 @@ window.SW_SCOPE = "../";
   if (!window.API_URL) { $("l-family").target = "_blank"; $("l-family").rel = "noopener"; }
   $("l-sheet").target = "_blank"; $("l-sheet").rel = "noopener";
   if (peek) {
-    $("l-family").textContent = "← Görevlerime dön";
+    // white button with his face: "‹ (Ömer) Görevlerim"
+    $("l-family").textContent = "";
+    const chev = document.createElement("span"); chev.className = "chev"; chev.setAttribute("aria-hidden", "true"); chev.textContent = "‹";
+    $("l-family").append(chev);
+    const face = pic("av-omer"); if (face) $("l-family").append(face);
+    $("l-family").append("Görevlerim");
+    $("l-family").setAttribute("aria-label", "Görevlerim ekranına dön");
     $("l-family").href = window.BACK_URL;
     $("l-family").classList.add("back");
     $("l-sheet").hidden = true;
     $("links").classList.add("peek");
-    const lbl = document.createElement("span"); lbl.className = "peek-label"; lbl.textContent = "Annemle babamın ekranı";
+    const lbl = document.createElement("span"); lbl.className = "peek-label"; lbl.textContent = "Aile ekranı";
     $("links").appendChild(lbl);
     document.body.classList.add("peek");
+    document.title = "Aile ekranı · Görevlerim";
     document.body.insertBefore($("links"), document.querySelector(".wrap")); // at the top, outside the grid
+    // a soft shadow only once the page moves under the header
+    const bar = $("links"); let was = false;
+    const onScroll = () => { const now = scrollY > 4; if (now !== was) { was = now; bar.classList.toggle("scrolled", now); } };
+    addEventListener("scroll", onScroll, { passive: true }); onScroll();
   }
   document.querySelector(".skip").addEventListener("click", (e) => {
     e.preventDefault();
@@ -1347,6 +1406,7 @@ window.SW_SCOPE = "../";
     const who = actorKey();
     card.hidden = Notification.permission === "granted" && !!who && store.get("og-push") === who;
     help.hidden = true;
+    $("push-on").hidden = Notification.permission === "denied"; // no button that cannot work, only the way to turn it on
     if (Notification.permission === "denied") {
       help.textContent = "Bildirim izni kapalı. Telefonun Ayarlar > Uygulamalar bölümünden bu uygulamanın bildirimlerini açın.";
       help.hidden = false;
@@ -1381,6 +1441,8 @@ window.SW_SCOPE = "../";
   let lastDay = todayStr();
   setInterval(() => { if (todayStr() !== lastDay) { lastDay = todayStr(); buildStrip(); setDue(addDays(1)); render(); } }, 60000);
 
+  // everything is built: show the page in one go (see the og-ready rule in the style)
+  document.documentElement.classList.add("og-ready");
   refresh();
 })();
 </script>
